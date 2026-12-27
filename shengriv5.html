@@ -280,6 +280,36 @@
             white-space: nowrap;
             color: rgba(254, 243, 199, 0.85);
         }
+        /* 移动端专用 CSS 媒体查询，缩小预览窗并完整显示摄像头画面不裁切 */
+        @media (max-width: 768px) {
+            #camera-panel {
+                top: 8px;
+                left: 8px;
+                width: 152px;
+                padding: 5px;
+                border-radius: 8px;
+                overflow: hidden;
+            }
+            #camera-panel .video-box {
+                border-radius: 5px;
+            }
+            #webcam-video {
+                object-fit: contain !important;
+            }
+            #camera-panel .gesture-tips {
+                margin-top: 3px;
+                gap: 2px 4px;
+                font-size: 9px;
+                line-height: 1.3;
+                letter-spacing: -0.1px;
+                white-space: normal;
+            }
+            #camera-panel .gesture-tips > div {
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+        }
     </style>
 </head>
 <body class="relative text-amber-50">
@@ -346,9 +376,9 @@
         </div>
         <div class="gesture-tips">
             <div>✊ 握拳: 变礼盒</div>
-            <div>🖐️ 张开: 打开礼盒</div>
-            <div>👌 捏合: 抓取照片</div>
-            <div>👋 挥手: 加速旋转</div>
+            <div>🖐️ 张开: 拆盒子</div>
+            <div>👌 捏合: 抓照片</div>
+            <div>👋 挥手: 加速转</div>
         </div>
     </div>
 
@@ -418,6 +448,7 @@
         let musicBuffer = null;
         let musicPlayer = null;
         let musicLoading = null;
+        let musicLabelTimer = null;
         let musicMuted = false;
         const songOffsets = [];
 
@@ -923,11 +954,11 @@
                     }
                     this.lastGestureTime = now;
                 } else if (detected === 'OPEN') {
-                    if (this.badgeEl) this.badgeEl.textContent = focusedPhotoIdx >= 0 ? '🖐️ 张开：放回照片' : '🖐️ 张开：打开礼盒';
+                    if (this.badgeEl) this.badgeEl.textContent = focusedPhotoIdx >= 0 ? '🖐️ 张开：放回照片' : '🖐️ 张开：拆盒子';
                     if (morphState !== 'openGift') { openGiftSurprise(); this.lastGestureTime = now; }
                     else if (focusedPhotoIdx >= 0) { focusedPhotoIdx = -1; this.lastGestureTime = now; }
                 } else {
-                    if (this.badgeEl) this.badgeEl.textContent = '👋 挥动控制加速旋转';
+                    if (this.badgeEl) this.badgeEl.textContent = '👋 挥动控制加速转';
                 }
             }
         }
@@ -1195,7 +1226,11 @@
 
         function addSurprisePhotoCard(tex, isDefault = false) {
             const geo = new THREE.BoxGeometry(48, 58, 1.5);
-            const frontMat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.FrontSide });
+            const frontMat = new THREE.MeshBasicMaterial({
+                map: tex,
+                color: new THREE.Color(0.82, 0.82, 0.82), // 照片亮度调节：1.0 为原图，数值越小越柔和（建议 0.75 ~ 0.90）
+                side: THREE.FrontSide
+            });
             const backMat = new THREE.MeshStandardMaterial({ color: 0x3b181e, metalness: 0.7, roughness: 0.3 });
             const edgeMat = new THREE.MeshBasicMaterial({ color: 0xfffaf0 });
             const mesh = new THREE.Mesh(geo, [edgeMat, edgeMat, edgeMat, edgeMat, frontMat, backMat]);
@@ -1405,6 +1440,8 @@
                     const Audio = window.AudioContext || window.webkitAudioContext;
                     musicContext = new Audio({ latencyHint: 'playback' });
                     musicContext.onstatechange = updateMusicLabel;
+                    if (musicLabelTimer) clearInterval(musicLabelTimer);
+                    musicLabelTimer = setInterval(() => { if (musicPlayer) updateMusicLabel(); }, 400);
                     setInterval(() => { if (musicPlayer) updateMusicLabel(); }, 400);
                 }
                 const wasPlaying = musicPlayer && musicContext.state === 'running';
